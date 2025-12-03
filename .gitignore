@@ -1,3 +1,10 @@
 stream/
 venv/
 videos/
+logs/
+*.log
+__pycache__/
+*.pyc
+*.pyo
+.env
+epaper-monitor.service.configured

@@ -22,11 +22,20 @@ check_error() {
 }
 
 # Root check
-if [ "$EUID" -eq 0 ]; then 
+if [ "$EUID" -eq 0 ]; then
     echo -e "${RED}Do not run this script as root!${NC}"
     echo "Run as normal user: ./install.sh"
     exit 1
 fi
+
+# Get script directory and current user
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
+CURRENT_USER="$USER"
+
+echo -e "${YELLOW}Detected configuration:${NC}"
+echo "  User: $CURRENT_USER"
+echo "  Base directory: $SCRIPT_DIR"
+echo ""
 
 echo -e "${YELLOW}1. Updating system...${NC}"
 sudo apt-get update
@@ -46,7 +55,6 @@ check_error "System packages"
 
 echo ""
 echo -e "${YELLOW}3. Creating virtual environment...${NC}"
-SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" && pwd )"
 cd "$SCRIPT_DIR"
 
 if [ ! -d "venv" ]; then
@@ -83,7 +91,7 @@ if [ ! -d "$HOME/e-Paper" ]; then
     cd ~
     git clone https://github.com/waveshare/e-Paper.git
     check_error "Downloading Waveshare library"
-    
+
     cd e-Paper/RaspberryPi_JetsonNano/python
     source "$SCRIPT_DIR/venv/bin/activate"
     pip install .
@@ -120,9 +128,46 @@ else
 fi
 
 echo ""
+echo -e "${YELLOW}9. Creating required directories...${NC}"
+mkdir -p "$SCRIPT_DIR/videos"
+mkdir -p "$SCRIPT_DIR/stream"
+mkdir -p "$SCRIPT_DIR/logs"
+check_error "Creating directories"
+
+echo ""
+echo -e "${YELLOW}10. Configuring systemd service...${NC}"
+# Create service file from template with current user and directory
+SERVICE_FILE="$SCRIPT_DIR/epaper-monitor.service.configured"
+cat > "$SERVICE_FILE" << EOF
+[Unit]
+Description=E-Paper Monitor Service
+After=network.target
+
+[Service]
+Type=simple
+User=$CURRENT_USER
+WorkingDirectory=$SCRIPT_DIR
+ExecStart=$SCRIPT_DIR/venv/bin/python3 $SCRIPT_DIR/epaper_monitor.py
+Restart=always
+RestartSec=10
+StandardOutput=journal
+StandardError=journal
+# Environment variable to override base directory if needed
+# Environment=RECORDER_BASE_DIR=/path/to/custom/location
+
+[Install]
+WantedBy=multi-user.target
+EOF
+check_error "Creating configured service file"
+
+echo ""
 echo "=========================================="
 echo -e "${GREEN}✅ Installation complete!${NC}"
 echo "=========================================="
+echo ""
+echo -e "${YELLOW}Configuration files created:${NC}"
+echo "  - config.py: All settings are configurable here"
+echo "  - epaper-monitor.service.configured: Ready for installation"
 echo ""
 echo -e "${YELLOW}To run the program:${NC}"
 echo "  cd $SCRIPT_DIR"
@@ -131,7 +176,7 @@ echo ""
 echo -e "${YELLOW}Note: 'sudo' is required for GPIO access!${NC}"
 echo ""
 echo -e "${YELLOW}To set up service for auto-start:${NC}"
-echo "  sudo cp $SCRIPT_DIR/epaper-monitor.service /etc/systemd/system/"
+echo "  sudo cp $SCRIPT_DIR/epaper-monitor.service.configured /etc/systemd/system/epaper-monitor.service"
 echo "  sudo systemctl daemon-reload"
 echo "  sudo systemctl enable epaper-monitor.service"
 echo "  sudo systemctl start epaper-monitor.service"
@@ -140,6 +185,12 @@ echo -e "${YELLOW}⚠️  Important Reminders:${NC}"
 echo "  1. Enable SPI: sudo raspi-config > Interface Options > SPI"
 echo "  2. Reboot system for GPIO/SPI group changes: sudo reboot"
 echo "  3. Don't forget to use 'sudo' on first run!"
+echo ""
+echo -e "${YELLOW}Configuration:${NC}"
+echo "  - Edit config.py to customize settings"
+echo "  - Videos saved to: $SCRIPT_DIR/videos/"
+echo "  - Stream files: $SCRIPT_DIR/stream/"
+echo "  - Logs saved to: $SCRIPT_DIR/logs/"
 echo ""
 echo -e "${GREEN}E-Paper HAT info: 2.7\" (176x264 pixels)${NC}"
 echo ""

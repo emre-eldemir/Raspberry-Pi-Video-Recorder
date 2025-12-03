@@ -4,13 +4,18 @@ After=network.target
 
 [Service]
 Type=simple
-User=emre
-WorkingDirectory=/home/emre/recorder
-ExecStart=/home/emre/recorder/venv/bin/python3 /home/emre/recorder/epaper_monitor.py
+# User will be set during installation by install.sh
+User=%USER%
+# Working directory and paths are auto-detected by config.py
+# These placeholders are replaced by install.sh during setup
+WorkingDirectory=%BASE_DIR%
+ExecStart=%BASE_DIR%/venv/bin/python3 %BASE_DIR%/epaper_monitor.py
 Restart=always
 RestartSec=10
 StandardOutput=journal
 StandardError=journal
+# Environment variable to override base directory if needed
+# Environment=RECORDER_BASE_DIR=/path/to/custom/location
 
 [Install]
 WantedBy=multi-user.target
